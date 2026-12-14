@@ -2,6 +2,8 @@
 
 Status: approved and built. See README.md.
 
+**Game 1 was redesigned after approval** as Yarn Am (`supabase/migrations/20261214000003_yarn.sql`); the Pidgin Word grid described below no longer exists.
+
 **Changed after approval:** there is no sign-in. Each browser sends a secret `x-player-key` header, `private.me()` turns it into a player id, and the access rules below use that. `supabase/migrations` is the current schema.
 
 ## Screens

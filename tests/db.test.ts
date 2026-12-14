@@ -47,16 +47,20 @@ beforeAll(async () => {
 })
 
 describe('seed', () => {
-  it('has 30 words and 30 questions', async () => {
+  it('has 90 words and 30 questions', async () => {
     const [r] = await admin(`select (select count(*) from private.words)::int w,
                                     (select count(*) from private.questions)::int q`)
-    expect(r).toEqual({ w: 30, q: 30 })
+    expect(r).toEqual({ w: 90, q: 30 })
   })
 })
 
-describe('pidgin word', () => {
-  let answer: string
-  const guess = (u: string, day: string, g: string) => rpc(u, 'submit_guess($1, $2)', [day, g])
+describe('yarn am, endless rounds', () => {
+  const guess = (u: string, id: string, g: string) => rpc(u, 'guess_yarn($1, $2)', [id, g])
+  const next = (u: string, id: string) => rpc(u, 'next_yarn($1)', [id])
+  const answerOf = async (id: string) => (await admin(`select w.word from public.word_games g
+    join private.words w on w.id = g.word_id where g.id = '${id}'`))[0].word as string
+  const wrong = (word: string) => 'Q'.repeat(word.length)
+  const win = async (u: string, id: string) => guess(u, id, (await answerOf(id)).toLowerCase())
 
   it('starts a new day at midnight Lagos (UTC+1)', async () => {
     const [r] = await admin(`select private.lagos_day('2026-12-14T22:59:59Z')::text a,
@@ -64,68 +68,67 @@ describe('pidgin word', () => {
     expect(r).toEqual({ a: '2026-12-14', b: '2026-12-15' })
   })
 
-  it('scores repeated letters correctly', async () => {
-    const score = async (a: string, g: string) =>
-      (await admin(`select private.score('${a}','${g}') s`))[0].s
-    expect(await score('AMALA', 'AAAAA')).toBe('gxgxg')
-    expect(await score('BELLE', 'LLAMA')).toBe('yyxxx')
-    expect(await score('OKADA', 'AAOOO')).toBe('yyyxx')
-    expect(await score('SHARP', 'SHARP')).toBe('ggggg')
+  it('has no clue that gives its own word away', async () => {
+    const bad = await admin(`select word from private.words
+      where strpos(upper(example), word) = 0 or strpos(upper(meaning), word) > 0`)
+    expect(bad).toEqual([])
   })
 
-  it('hides words from players and anonymous visitors', async () => {
-    for (const user of [KA, null]) {
-      await expect(as(user, 'select * from private.words')).rejects.toThrow(/permission denied/)
-      await expect(as(user, 'select * from private.daily_words')).rejects.toThrow(/permission denied/)
-      await expect(as(user, `select private.word_for(current_date)`)).rejects.toThrow(/permission denied/)
+  it('unlocks one clue per miss and only then the answer', async () => {
+    let s = await rpc(KA, 'get_yarn()')
+    expect(Object.keys(s).sort()).toEqual(['guesses', 'id', 'language', 'length', 'sentence', 'status'])
+    const word = await answerOf(s.id)
+    expect(s.sentence).toContain('___')
+    s = await guess(KA, s.id, wrong(word))
+    expect(s.hint).toBeTruthy()
+    expect(s).not.toHaveProperty('firstLetter')
+    s = await guess(KA, s.id, wrong(word))
+    expect(s.firstLetter).toBe(word[0])
+    s = await guess(KA, s.id, wrong(word))
+    expect(s.lastLetter).toBe(word.at(-1))
+    expect(s).not.toHaveProperty('answer')
+    s = await guess(KA, s.id, wrong(word))
+    expect(s).toMatchObject({ status: 'lost', answer: word })
+    await expect(guess(KA, s.id, word)).rejects.toThrow(/game_over/)
+  })
+
+  it('keeps going for as many rounds as the player likes, without repeats', async () => {
+    let s = await rpc(KA, 'get_yarn()') // still the finished result
+    expect(s.status).toBe('lost')
+    const seen = new Set<string>([await answerOf(s.id)])
+    for (let i = 0; i < 5; i++) {
+      const after = s.id
+      s = await next(KA, after)
+      expect((await next(KA, after)).id).toBe(s.id) // a double tap starts one round
+      expect((await next(KA, s.id)).id).toBe(s.id) // cannot skip a round in play
+      seen.add(await answerOf(s.id))
+      await win(KA, s.id)
     }
-    await expect(rpc(null, 'get_word_today()')).rejects.toThrow(/not_signed_in/)
+    expect(seen.size).toBe(6)
+    expect(await rpc(KA, 'get_yarn_score()')).toEqual({ current: 5, best: 5, solved: 5, played: 6 })
   })
 
-  it('never returns the answer while the game is on', async () => {
-    await setToday('2027-01-01')
-    const first = await guess(KA, '2027-01-01', 'qqqqq')
-    expect(first.status).toBe('playing')
-    expect(first).not.toHaveProperty('answer')
-    expect(await rpc(KA, 'get_word_today()')).not.toHaveProperty('meaning')
-    answer = (await admin(`select w.word from private.daily_words d
-      join private.words w on w.id = d.word_id where d.day = '2027-01-01'`))[0].word
+  it('lets a player give up, which ends the run', async () => {
+    const last = await rpc(KA, 'get_yarn()')
+    const s = await next(KA, last.id)
+    expect(await rpc(KA, 'give_up_yarn($1)', [s.id])).toMatchObject({ status: 'lost' })
+    expect(await rpc(KA, 'get_yarn_score()')).toMatchObject({ current: 0, best: 5 })
+    await expect(rpc(KA, 'give_up_yarn($1)', [s.id])).rejects.toThrow(/game_over/)
   })
 
-  it('rejects bad input, wrong days and direct writes', async () => {
-    await expect(guess(KA, '2027-01-01', 'abc')).rejects.toThrow(/bad_guess/)
-    await expect(guess(KA, '2027-01-02', 'QQQQQ')).rejects.toThrow(/day_changed/)
-    await expect(as(KA, `update public.word_games set status = 'won'`)).rejects.toThrow(/permission denied/)
+  it('keeps each player to their own rounds', async () => {
+    const mine = await rpc(KB, 'get_yarn()')
+    await expect(guess(KA, mine.id, 'QQQ')).rejects.toThrow(/game_over/)
+    await expect(guess(KB, mine.id, 'QQ')).rejects.toThrow(/bad_length/)
+    await win(KB, mine.id)
+    for (const t of ['public.word_games', 'private.words', 'private.sent_puzzles'])
+      await expect(as(KA, `select * from ${t}`)).rejects.toThrow(/permission denied/)
+    await expect(rpc(null, 'get_yarn()')).rejects.toThrow(/not_signed_in/)
   })
 
-  it('reveals the answer on a win, then stops accepting guesses', async () => {
-    const won = await guess(KA, '2027-01-01', answer)
-    expect(won).toMatchObject({ status: 'won', answer })
-    expect(won.meaning).toBeTruthy()
-    await expect(guess(KA, '2027-01-01', answer)).rejects.toThrow(/game_over/)
-    expect(await rpc(KB, 'get_word_today()')).not.toHaveProperty('answer')
-    expect(await as(KB, 'select * from public.word_games')).toHaveLength(0)
-  })
-
-  it('loses after six guesses', async () => {
-    let state: any
-    for (let i = 0; i < 6; i++) state = await guess(KB, '2027-01-01', 'QQQQQ')
-    expect(state).toMatchObject({ status: 'lost', answer })
-    await expect(guess(KB, '2027-01-01', 'QQQQQ')).rejects.toThrow(/game_over/)
-  })
-
-  it('keeps a streak until a day is missed', async () => {
-    expect(await rpc(KA, 'get_word_streak()')).toEqual({ current: 1, best: 1 })
-    await setToday('2027-01-02')
-    expect((await rpc(KA, 'get_word_streak()')).current).toBe(1) // not played yet
-    await guess(KA, '2027-01-02', 'QQQQQ')
-    const word = (await admin(`select w.word from private.daily_words d
-      join private.words w on w.id = d.word_id where d.day = '2027-01-02'`))[0].word
-    expect(word).not.toBe(answer)
-    await guess(KA, '2027-01-02', word)
-    expect(await rpc(KA, 'get_word_streak()')).toEqual({ current: 2, best: 2 })
-    await setToday('2027-01-04')
-    expect(await rpc(KA, 'get_word_streak()')).toEqual({ current: 0, best: 2 })
+  it('needs a partner to send a puzzle', async () => {
+    await expect(rpc(KC, 'send_yarn($1,$2,$3,$4,$5)', ['english', 'hug', 'A hug', 'Arms', 'Hi']))
+      .rejects.toThrow(/no_partner/)
   })
 })
 
@@ -208,5 +211,44 @@ describe('our gist', () => {
     await expect(submit(KB, 'late', 'late', '2027-02-02')).rejects.toThrow(/day_changed/)
     expect(await as(KB, `select * from public.gist_answers where day = '2027-02-02'`)).toHaveLength(0)
     expect(await as(KB, 'select * from public.gist_days')).toHaveLength(2)
+  })
+})
+
+describe('yarn am, sent by your person', () => {
+  const send = (u: string, word: string, sentence: string, hint = 'A clue', note = 'SECRET-NOTE', lang = 'pidgin') =>
+    rpc(u, 'send_yarn($1,$2,$3,$4,$5)', [lang, word, sentence, hint, note])
+  const next = async (u: string) => rpc(u, 'next_yarn($1)', [(await rpc(u, 'get_yarn()')).id])
+
+  it('checks the puzzle before accepting it', async () => {
+    await expect(send(KA, 'ab', 'ab')).rejects.toThrow(/bad_word/)
+    await expect(send(KA, 'suya', 'No clue here')).rejects.toThrow(/word_missing/)
+    await expect(send(KA, 'suya', 'Buy suya', 'It is suya')).rejects.toThrow(/gives_away/)
+    await expect(send(KA, 'suya', 'Buy suya', 'Meat', 'n', 'french')).rejects.toThrow(/check constraint/)
+  })
+
+  it('queues several and serves them in order, without revealing word or note', async () => {
+    await send(KA, 'suya', 'Abeg buy me Suya tonight')
+    await send(KA, 'moon', 'Look at the moon', 'Night light', 'second', 'english')
+    expect(await rpc(KB, 'peek_yarn()')).toEqual({ playing: false, waiting: 2, partnerName: 'Ada' })
+    const s = await next(KB)
+    expect(s).toMatchObject({ from: 'Ada', language: 'pidgin', sentence: 'Abeg buy me ___ tonight' })
+    expect(JSON.stringify([s, await rpc(KB, 'get_mailbox()')])).not.toMatch(/SECRET|SUYA/i)
+  })
+
+  it('opens the note only when solved, and tells the author how it went', async () => {
+    const { id } = await rpc(KB, 'get_yarn()')
+    expect(await rpc(KB, 'guess_yarn($1,$2)', [id, 'QQQQ'])).not.toHaveProperty('note')
+    expect(await rpc(KB, 'guess_yarn($1,$2)', [id, 'suya'])).toMatchObject({ status: 'won', note: 'SECRET-NOTE' })
+    expect((await rpc(KA, 'get_mailbox()')).last).toMatchObject({ word: 'SUYA', status: 'won', guesses: ['QQQQ', 'SUYA'] })
+    expect((await rpc(KB, 'get_mailbox()')).notes).toHaveLength(1)
+  })
+
+  it('keeps the note sealed on give up', async () => {
+    const s = await next(KB)
+    expect(s).toMatchObject({ language: 'english', sentence: 'Look at the ___' })
+    const lost = await rpc(KB, 'give_up_yarn($1)', [s.id])
+    expect(lost).toMatchObject({ answer: 'MOON' })
+    expect(lost).not.toHaveProperty('note')
+    expect((await next(KB))).not.toHaveProperty('from') // queue empty: back to the word list
   })
 })

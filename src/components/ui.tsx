@@ -24,7 +24,7 @@ export function Icon({ name, className = 'size-5' }: { name: keyof typeof paths;
   )
 }
 
-export function Header({ title, back = '/', aside }: { title: string; back?: '/' | '/gist'; aside?: ReactNode }) {
+export function Header({ title, back = '/', aside }: { title: string; back?: '/' | '/gist' | '/word'; aside?: ReactNode }) {
   return (
     <header className="grid grid-cols-[3.5rem_1fr_3.5rem] items-center">
       <Link to={back} aria-label="Go back"
@@ -38,7 +38,7 @@ export function Header({ title, back = '/', aside }: { title: string; back?: '/'
 }
 
 export function Page({ title, back, aside, children }: {
-  title: string; back?: '/' | '/gist'; aside?: ReactNode; children: ReactNode
+  title: string; back?: '/' | '/gist' | '/word'; aside?: ReactNode; children: ReactNode
 }) {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pt-4 pb-10">

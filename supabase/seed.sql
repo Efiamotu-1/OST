@@ -7,7 +7,7 @@ insert into private.words (word, meaning, example) values
 ('AMEBO', 'A gossip; someone wey like other people matter.', 'No be amebo, I just dey ask.'),
 ('BELLE', 'Stomach or tummy.', 'My belle don full.'),
 ('BUKKA', 'Small local food spot.', 'Make we branch that bukka for corner.'),   -- UNSURE: also spelled "buka"
-('CHOPS', 'Small party snacks (small chops).', 'Na the chops I follow come.'),
+('CHOPS', 'Small party snacks.', 'Na the chops I follow come.'),
 ('COMOT', 'Leave, go out or remove.', 'Comot for road make I pass.'),
 ('DANFO', 'Yellow Lagos minibus.', 'Danfo driver no get change again.'),
 ('EGUSI', 'Melon seeds, or the soup made with them.', 'Egusi soup and pounded yam, correct!'),

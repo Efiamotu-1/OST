@@ -1,25 +1,10 @@
-import type { Mark, WordState } from './api'
+import type { Yarn } from './api'
 
-const rank: Record<Mark, number> = { x: 0, y: 1, g: 2 }
-
-/** Best colour seen so far for each letter, for the on-screen keyboard. */
-export function keyColours(guesses: string[], marks: string[]) {
-  const best: Record<string, Mark> = {}
-  guesses.forEach((guess, row) =>
-    [...guess].forEach((letter, i) => {
-      const mark = marks[row][i] as Mark
-      if (!best[letter] || rank[mark] > rank[best[letter]]) best[letter] = mark
-    }),
-  )
-  return best
-}
-
-const squares: Record<Mark, string> = { g: '🟩', y: '🟨', x: '⬜' }
-
-/** Spoiler-free: colours only, never letters. */
-export function shareText(s: WordState, streak: number) {
-  const score = s.status === 'won' ? s.marks.length : 'X'
-  const grid = s.marks.map((row) => [...row].map((m) => squares[m as Mark]).join('')).join('\n')
-  const fire = streak > 1 ? ` 🔥${streak}` : ''
-  return `Our Small Thing · Pidgin Word ${s.day}\n${score}/6${fire}\n\n${grid}`
+/** Spoiler-free: one square per try, no letters. */
+export function shareText(s: Yarn, run: number) {
+  const misses = s.guesses.length - (s.status === 'won' ? 1 : 0)
+  const squares = '🟥'.repeat(misses) + (s.status === 'won' ? '🟩' : '')
+  const score = s.status === 'won' ? s.guesses.length : 'X'
+  const fire = run > 1 ? ` 🔥${run} in a row` : ''
+  return `Our Small Thing · Yarn Am\n${score}/4${fire}\n${squares}`
 }

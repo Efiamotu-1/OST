@@ -11,6 +11,7 @@ import { Gist } from './pages/Gist'
 import { History } from './pages/History'
 import { Home } from './pages/Home'
 import { Name } from './pages/Name'
+import { Send } from './pages/Send'
 import { Word } from './pages/Word'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } })
@@ -32,6 +33,7 @@ const root = createRootRoute({ component: Gate })
 const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/', component: () => <Home userId={useContext(User)} /> }),
   createRoute({ getParentRoute: () => root, path: '/word', component: Word }),
+  createRoute({ getParentRoute: () => root, path: '/word/send', component: Send }),
   createRoute({ getParentRoute: () => root, path: '/gist', component: () => <Gist userId={useContext(User)} /> }),
   createRoute({ getParentRoute: () => root, path: '/gist/history', component: () => <History userId={useContext(User)} /> }),
 ])

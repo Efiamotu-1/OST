@@ -26,7 +26,12 @@ export const supabase = createClient(url || 'http://localhost:54321', key || 'mi
 const messages: Record<string, string> = {
   day_changed: 'A new day don start! Refreshing…',
   game_over: 'You don finish today’s word.',
-  bad_guess: 'Enter 5 letters.',
+  bad_length: 'Fill every letter box.',
+  too_many: 'You get 20 waiting already. Let them play small.',
+  no_partner: 'Pair with your person first.',
+  bad_word: 'Use one word of 3 to 12 letters.',
+  word_missing: 'Your sentence must use the word.',
+  gives_away: 'The clue gives the word away.',
   bad_code: 'That code no correct. Check am again.',
   pair_full: 'That pair don full.',
   already_paired: 'You don already pair with somebody.',

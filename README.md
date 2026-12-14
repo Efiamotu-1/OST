@@ -1,6 +1,8 @@
 # Our Small Thing
 
-Two daily games for two people: **Pidgin Word** and **Our Gist**. A new day starts at midnight Africa/Lagos.
+Two daily games for two people: **Yarn Am** and **Our Gist**.
+
+In Yarn Am you guess the word missing from a sentence (English or Pidgin), with four tries and a new clue after each miss. Play as many rounds as you like. You can write puzzles for your person, with a private note that opens only if they solve it. If nobody has sent one, the app uses its own words, from `supabase/seed.sql` and the fourth migration. **Both files show answers.** Our Gist stays one question a day. A new day starts at midnight Africa/Lagos.
 
 > **Keep the GitHub repository private.** `supabase/seed.sql` lists every answer.
 
@@ -57,7 +59,7 @@ Open the app in a normal window and a private window:
 - [ ] One creates an invite code and the other joins.
 - [ ] After only the first answers, the second sees that they answered but not what they said.
 - [ ] After both answer, both see everything.
-- [ ] A Pidgin Word game shows the meaning at the end, and sharing works on your phone.
+- [ ] One sends a Yarn Am puzzle; the other gets it, and the note appears only after solving it. Sharing works on your phone.
 
 Then delete your test data in the SQL editor, **before your person joins**:
 

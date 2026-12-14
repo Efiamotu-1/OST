@@ -1,16 +1,30 @@
 import { supabase, unwrap } from './supabase'
 
-export type Mark = 'g' | 'y' | 'x'
-export type WordState = {
-  day: string
+export type Status = 'playing' | 'won' | 'lost'
+export type Language = 'pidgin' | 'english'
+export type Yarn = {
+  id: string
+  language: Language
+  from?: string // set when your partner wrote it
+  sentence: string
+  length: number
   guesses: string[]
-  marks: string[]
-  status: 'playing' | 'won' | 'lost'
+  status: Status
+  hint?: string
+  firstLetter?: string
+  lastLetter?: string
   answer?: string
-  meaning?: string
-  example?: string
+  note?: string
 }
-export type Streak = { current: number; best: number }
+export type Peek = { playing: boolean; waiting: number; partnerName: string | null }
+export type Draft = { language: Language; word: string; sentence: string; hint: string; note: string }
+export type Mailbox = {
+  partnerName: string | null
+  waiting: number
+  last: { word: string; status: Status; guesses: string[] } | null
+  notes: { id: string; day: string; word: string; note: string; from: string }[]
+}
+export type Score = { current: number; best: number; solved: number; played: number }
 export type GistToday = {
   day: string
   pairId: string | null
@@ -28,11 +42,18 @@ export const getName = async (id: string) =>
   (await unwrap(supabase.from('profiles').select('display_name').eq('id', id).maybeSingle()))
     ?.display_name as string | undefined
 
-export const getWord = () => unwrap(supabase.rpc('get_word_today')) as Promise<WordState>
-export const getStreak = () => unwrap(supabase.rpc('get_word_streak')) as Promise<Streak>
-export const submitGuess = (day: string, guess: string) =>
-  unwrap(supabase.rpc('submit_guess', { p_day: day, p_guess: guess })) as Promise<WordState>
-
+export const getYarn = () => unwrap(supabase.rpc('get_yarn')) as Promise<Yarn>
+export const nextYarn = (after: string) => unwrap(supabase.rpc('next_yarn', { p_after: after })) as Promise<Yarn>
+export const guessYarn = (game: string, guess: string) =>
+  unwrap(supabase.rpc('guess_yarn', { p_game: game, p_guess: guess })) as Promise<Yarn>
+export const giveUpYarn = (game: string) => unwrap(supabase.rpc('give_up_yarn', { p_game: game })) as Promise<Yarn>
+export const peekYarn = () => unwrap(supabase.rpc('peek_yarn')) as Promise<Peek>
+export const getScore = () => unwrap(supabase.rpc('get_yarn_score')) as Promise<Score>
+export const getMailbox = () => unwrap(supabase.rpc('get_mailbox')) as Promise<Mailbox>
+export const sendYarn = (d: Draft) =>
+  unwrap(supabase.rpc('send_yarn', {
+    p_language: d.language, p_word: d.word, p_sentence: d.sentence, p_hint: d.hint, p_note: d.note,
+  }))
 export const getGist = () => unwrap(supabase.rpc('get_gist_today')) as Promise<GistToday>
 export const createPair = () => unwrap(supabase.rpc('create_pair'))
 export const joinPair = (code: string) => unwrap(supabase.rpc('join_pair', { p_code: code }))
