@@ -1,0 +1,57 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-cream: #fbf6ee;
+  --color-ink: #221a45;
+  --color-muted: #6d6685;
+  --color-tomato: #c8431d;
+  --color-marigold: #f6ae2d;
+  --color-leaf: #23764a;
+  --color-plum: #5b2a86;
+  --color-stone: #7b7591;
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --font-body: 'Nunito Variable', system-ui, sans-serif;
+  --shadow-soft: 0 1px 2px rgb(34 26 69 / 0.05), 0 10px 30px -12px rgb(34 26 69 / 0.18);
+}
+
+body {
+  @apply bg-cream text-ink font-body antialiased;
+  min-height: 100dvh;
+  -webkit-tap-highlight-color: transparent;
+  background-image:
+    radial-gradient(60rem 30rem at 100% -10%, rgb(246 174 45 / 0.22), transparent 60%),
+    radial-gradient(50rem 30rem at -20% 30%, rgb(200 67 29 / 0.10), transparent 60%),
+    radial-gradient(circle, rgb(34 26 69 / 0.07) 1px, transparent 1.5px);
+  background-size: auto, auto, 22px 22px;
+  background-attachment: fixed;
+}
+h1, h2, h3 { @apply font-display font-bold tracking-tight; }
+:focus-visible { outline: 3px solid var(--color-plum); outline-offset: 2px; }
+
+@utility card { @apply rounded-3xl border border-ink/8 bg-white p-5 shadow-soft; }
+@utility btn {
+  @apply inline-flex min-h-13 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-ink px-5 py-3 font-extrabold text-white shadow-soft transition active:scale-[0.97] disabled:cursor-default disabled:opacity-40;
+}
+@utility btn-plain {
+  @apply inline-flex min-h-13 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-ink/15 bg-white px-5 py-3 font-extrabold text-ink transition active:scale-[0.97] disabled:opacity-40;
+}
+@utility field {
+  @apply w-full rounded-2xl border border-ink/15 bg-cream/60 px-4 py-3 text-base transition outline-none placeholder:text-muted focus:border-plum focus:bg-white focus:ring-4 focus:ring-plum/15;
+}
+@utility eyebrow { @apply text-xs font-extrabold uppercase tracking-[0.14em]; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pop { 50% { transform: scale(1.09); } }
+@keyframes flip {
+  0% { transform: rotateX(0); background: #fff; color: var(--color-ink); }
+  50% { transform: rotateX(90deg); background: #fff; color: var(--color-ink); }
+  100% { transform: rotateX(0); }
+}
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.rise { animation: rise 0.35s ease-out both; }
+.pop { animation: pop 0.14s ease-out; }
+.flip { animation: flip 0.5s ease both; }
+.shake { animation: shake 0.4s; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
